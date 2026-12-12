@@ -2,11 +2,23 @@
 var APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby4-DPAkPWJ-WBtYWEWaqt3KGJ_jG_-EAXeeDN77H9RZAf0stDiruhpHS8KPArpPmXhsg/exec'; // ends in /exec
 
 (function () {
-  var KEY = 'wp_pin', pinPromise = null;
+  var KEY = 'wp_pin', pinPromise = null, memPin = '';
+  var LOCK_AFTER_SECONDS = 0; // ask for the PIN again if the app was away longer than this (0 = every time)
 
-  function getPin() { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } }
-  function setPin(p) { try { localStorage.setItem(KEY, p); } catch (e) {} }
-  function clearPin() { try { localStorage.removeItem(KEY); } catch (e) {} }
+  try { localStorage.removeItem(KEY); } catch (e) {} // wipe any PIN saved by the older version
+  function getPin() { return memPin; }       // kept in memory only, never saved on the phone
+  function setPin(p) { memPin = p; }
+  function clearPin() { memPin = ''; }
+
+  var hiddenAt = 0;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) { hiddenAt = Date.now(); return; }
+    if (hiddenAt && (Date.now() - hiddenAt) / 1000 > LOCK_AFTER_SECONDS && memPin) {
+      clearPin();
+      askPin('Enter your PIN to continue');
+    }
+    hiddenAt = 0;
+  });
 
   function askPin(msg) {
     if (pinPromise) return pinPromise;
